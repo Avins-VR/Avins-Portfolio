@@ -7,6 +7,7 @@ import PythonCert from "./assets/Datasciencenptl.jpg";
 import LinguaskillCert from "./assets/Linguaskill.jpg";
 import DBMS from "./assets/DBMS.png";
 import ML from "./assets/ML NPTEL.png";
+import BigData from "./assets/Big Data Computing.png";
 import sqlCert from "./assets/sql and rdbm.png";
 import MongodbCert from "./assets/Mongodb basic.png";
 import MachineLearningCert from "./assets/ML Certificate.png";
@@ -34,6 +35,11 @@ function Certificate() {
       title: "Machine Learning (ML)",
       issuer: "NPTEL",
       image: ML,
+    },
+    {
+      title: "Big Data Computing",
+      issuer: "NPTEL",
+      image: BigData,
     },
     {
       title: "Linguaskill",
