@@ -1,5 +1,0 @@
-# Environment files
-venv/
-.env
-__pycache__/
-*.pyc
