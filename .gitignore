@@ -1,0 +1,21 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Frontend
+Frontend/node_modules/
+Frontend/dist/
+
+# Backend - Python
+Backend/venv/
+Backend/.venv/
+Backend/__pycache__/
+Backend/**/*.pyc
+
+# Logs
+*.log
+
+# IDE
+.vscode/
+.idea/
