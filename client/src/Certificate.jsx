@@ -1,8 +1,7 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import { CardContainer, CardBody, CardItem } from "./3D card.jsx";
-
-
+import iot from "./assets/iot.png";
 import PythonCert from "./assets/Datasciencenptl.jpg";
 import LinguaskillCert from "./assets/Linguaskill.jpg";
 import DBMS from "./assets/DBMS.png";
@@ -40,6 +39,11 @@ function Certificate() {
       title: "Big Data Computing",
       issuer: "NPTEL",
       image: BigData,
+    },
+    {
+      title: "Introduction to Internet of Things",
+      issuer: "NPTEL",
+      image: iot,
     },
     {
       title: "Linguaskill",
