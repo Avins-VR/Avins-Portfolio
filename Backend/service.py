@@ -24,7 +24,10 @@ EMAIL_APP_PASSWORD = os.getenv("EMAIL_APP_PASSWORD", "").replace(" ", "").strip(
 RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL", EMAIL_USER).strip()
 ALLOWED_ORIGINS = [
     o.strip().rstrip("/")
-    for o in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",")
+    for o in os.getenv(
+        "ALLOWED_ORIGINS",
+        "http://localhost:5173,https://avins.netlify.app"
+    ).split(",")
     if o.strip()
 ]
 PORT = int(os.getenv("PORT", 5000))
