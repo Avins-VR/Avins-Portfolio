@@ -1,13 +1,11 @@
 import os
 import re
-import smtplib
 import time
 import threading
+import html
+import resend
 import logging
 from collections import defaultdict
-from email.message import EmailMessage
-from email.utils import formataddr
-
 from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
@@ -19,9 +17,13 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 app = Flask(__name__)
 
 # ---------- Config ----------
-EMAIL_USER = os.getenv("EMAIL_USER", "").strip()
-EMAIL_APP_PASSWORD = os.getenv("EMAIL_APP_PASSWORD", "").replace(" ", "").strip()
-RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL", EMAIL_USER).strip()
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "").strip()
+RECEIVER_EMAIL = os.getenv("RECEIVER_EMAIL", "").strip()
+
+RESEND_FROM_EMAIL = os.getenv(
+    "RESEND_FROM_EMAIL",
+    "onboarding@resend.dev"
+).strip()
 ALLOWED_ORIGINS = [
     o.strip().rstrip("/")
     for o in os.getenv(
@@ -31,9 +33,7 @@ ALLOWED_ORIGINS = [
     if o.strip()
 ]
 PORT = int(os.getenv("PORT", 5000))
-
-SMTP_HOST = "smtp.gmail.com"
-SMTP_PORT = 465
+resend.api_key = RESEND_API_KEY
 
 MAX_NAME = 100
 MAX_EMAIL = 254
@@ -81,27 +81,35 @@ def clean_single_line(value: str) -> str:
 
 
 def send_email(name: str, sender_email: str, message: str) -> None:
-    msg = EmailMessage()
-    msg["Subject"] = f"Portfolio Contact: New message from {name}"
-    msg["From"] = formataddr(("Portfolio Contact Form", EMAIL_USER))
-    msg["To"] = RECEIVER_EMAIL
-    msg["Reply-To"] = formataddr((name, sender_email))
+    if not RESEND_API_KEY:
+        raise RuntimeError("RESEND_API_KEY is not configured.")
 
-    body = (
-        "You received a new message from your portfolio website.\n\n"
-        f"Name   : {name}\n"
-        f"Email  : {sender_email}\n"
-        "----------------------------------------\n"
-        f"{message}\n"
-        "----------------------------------------\n"
-    )
-    msg.set_content(body)
+    safe_name = html.escape(name)
+    safe_email = html.escape(sender_email)
+    safe_message = html.escape(message)
 
-    app.logger.info("Connecting to Gmail SMTP as %s ...", EMAIL_USER)
-    with smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=20) as server:
-        server.login(EMAIL_USER, EMAIL_APP_PASSWORD)
-        refused = server.send_message(msg)
-        app.logger.info("SMTP send_message finished. Refused recipients: %s", refused)
+    params = {
+        "from": f"Portfolio Contact <{RESEND_FROM_EMAIL}>",
+        "to": [RECEIVER_EMAIL],
+        "reply_to": sender_email,
+        "subject": f"Portfolio Contact: New message from {name}",
+        "html": f"""
+            <h2>New Portfolio Contact Message</h2>
+            <p>You received a new message from your portfolio website.</p>
+            <p><strong>Name:</strong> {safe_name}</p>
+            <p><strong>Email:</strong> {safe_email}</p>
+            <hr>
+            <p><strong>Message:</strong></p>
+            <pre style="white-space: pre-wrap;">{safe_message}</pre>
+            <hr>
+        """,
+    }
+
+    app.logger.info("Sending email through Resend API...")
+
+    response = resend.Emails.send(params)
+
+    app.logger.info("Resend API accepted the email request: %s", response)
 
 
 @app.before_request
@@ -122,9 +130,12 @@ def health():
 
 @app.route("/send-message", methods=["POST"])
 def send_message():
-    if not EMAIL_USER or not EMAIL_APP_PASSWORD:
-        app.logger.error("Email credentials are not configured. Check .env")
-        return jsonify({"success": False, "error": "Server email is not configured."}), 500
+    if not RESEND_API_KEY or not RECEIVER_EMAIL:
+        app.logger.error("Resend configuration is missing.")
+        return jsonify({
+            "success": False,
+            "error": "Server email is not configured."
+        }), 500
 
     if is_rate_limited(get_client_ip()):
         return jsonify({"success": False, "error": "Too many requests. Please try again later."}), 429
@@ -151,12 +162,13 @@ def send_message():
 
     try:
         send_email(name, email, message)
-    except smtplib.SMTPAuthenticationError:
-        app.logger.exception("SMTP authentication failed. Check EMAIL_USER / EMAIL_APP_PASSWORD.")
-        return jsonify({"success": False, "error": "Email authentication failed on server."}), 500
+
     except Exception:
-        app.logger.exception("Failed to send email.")
-        return jsonify({"success": False, "error": "Failed to send message."}), 500
+        app.logger.exception("Failed to send email through Resend.")
+        return jsonify({
+            "success": False,
+            "error": "Failed to send message."
+        }), 500
 
     app.logger.info("Email sent to %s", RECEIVER_EMAIL)
     return jsonify({"success": True, "message": "Message sent successfully."}), 200
